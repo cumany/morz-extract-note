@@ -1,0 +1,10 @@
+{
+  "id": "morz.extract-note",
+  "name": "摘出为新文档",
+  "version": "1.0.0",
+  "description": "把选中的内容摘出为新文档，原文替换为指向它的链接。「把一段扩成一篇」的写作动作。",
+  "author": "Morz",
+  "sdk": 1,
+  "permissions": ["vault:read", "vault:write", "workspace", "editor:insert", "settings"],
+  "minAppVersion": "0.2.4"
+}

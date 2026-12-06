@@ -11,18 +11,23 @@
 module.exports = {
   async activate(ctx) {
     const SET_KEY = "linkFormat";
+    // 新宿主按界面语言取插件自带译文；旧宿主没有 ctx.i18n 时维持中文
+    const t = (key, en, zh) => ctx.i18n?.t(key, { en, zh }) ?? zh;
 
     // ---------- 设置 ----------
     ctx.settings.defineSchema([
       {
         key: SET_KEY,
-        label: "插入的链接格式",
+        label: t("extract.linkFormat", "Link format", "插入的链接格式"),
         type: "select",
-        options: [["wikilink", "双链 [[名称]]"], ["markdown", "Markdown 相对链接"]],
+        options: [
+          ["wikilink", t("extract.linkWikilink", "Wikilink [[name]]", "双链 [[名称]]")],
+          ["markdown", t("extract.linkMarkdown", "Markdown relative link", "Markdown 相对链接")],
+        ],
       },
       {
         key: "openAfter",
-        label: "摘出后打开新文档",
+        label: t("extract.openAfter", "Open the new note after extracting", "摘出后打开新文档"),
         type: "boolean",
       },
     ]);
@@ -75,7 +80,7 @@ module.exports = {
         if (!t) continue;
         return t.replace(/^#{1,6}\s*/, "").replace(/[*_`~]/g, "");
       }
-      return "摘出";
+      return t("extract.action", "Extract", "摘出");
     };
 
     let floating = null;
@@ -87,11 +92,11 @@ module.exports = {
       const sourcePath = ctx.active.path();
       const selection = ctx.active.selection();
       if (!sourcePath || selection.empty || !selection.text.trim()) {
-        ctx.ui.notice("先选中要摘出的内容", { kind: "info" });
+        ctx.ui.notice(t("extract.selectFirst", "Select the text to extract first", "先选中要摘出的内容"), { kind: "info" });
         return;
       }
       closeCard();
-      const suggested = sanitizeName(guessTitle(selection.text)) || "摘出";
+      const suggested = sanitizeName(guessTitle(selection.text)) || t("extract.action", "Extract", "摘出");
       const run = async (input, setLoading) => {
         const title = sanitizeName(input.value) || suggested;
         setLoading(true);
@@ -102,7 +107,8 @@ module.exports = {
         try {
           await ctx.vault.create(target, content);
         } catch (error) {
-          ctx.ui.notice(`创建新文档失败：${error?.message ?? error}`, { kind: "error" });
+          ctx.ui.notice(t("extract.createFailed", "Could not create the note: {error}", "创建新文档失败：{error}")
+            .replace("{error}", String(error?.message ?? error)), { kind: "error" });
           setLoading(false);
           return;
         }
@@ -112,32 +118,33 @@ module.exports = {
           ctx.active.replaceRange(selection.from, selection.to, link);
         } catch (error) {
           try { await (ctx.vault.trash?.(target) ?? ctx.vault.remove(target)); } catch { /* 保留文件让用户手动处理 */ }
-          ctx.ui.notice(`替换原文失败，已回滚新文档：${error?.message ?? error}`, { kind: "error" });
+          ctx.ui.notice(t("extract.replaceFailed", "Could not replace the source text; the new note was rolled back: {error}", "替换原文失败，已回滚新文档：{error}")
+            .replace("{error}", String(error?.message ?? error)), { kind: "error" });
           setLoading(false);
           return;
         }
-        ctx.ui.notice(`已摘出到 ${target}`, { kind: "success" });
+        ctx.ui.notice(t("extract.done", "Extracted to {path}", "已摘出到 {path}").replace("{path}", target), { kind: "success" });
         if (settings.openAfter ?? true) ctx.openFile(target, { newTab: true });
         closeCard();
       };
 
       floating = ctx.ui.floating({
         id: "extract-note-card",
-        title: "摘出为新文档",
+        title: t("extract.title", "Extract to new note", "摘出为新文档"),
         defaultVisible: true,
         render() {
           const input = document.createElement("input");
           input.type = "text";
           input.value = suggested;
-          input.placeholder = "新文档标题";
+          input.placeholder = t("extract.placeholder", "New note title", "新文档标题");
           input.className = "text-input";
           const create = document.createElement("button");
           create.type = "button";
-          create.textContent = "摘出";
+          create.textContent = t("extract.action", "Extract", "摘出");
           create.className = "button-primary";
           const cancel = document.createElement("button");
           cancel.type = "button";
-          cancel.textContent = "取消";
+          cancel.textContent = t("ui.cancel", "Cancel", "取消");
           const row = document.createElement("div");
           row.style.cssText = "display:flex;gap:6px;justify-content:flex-end";
           row.append(cancel, create);
@@ -145,7 +152,10 @@ module.exports = {
           wrap.style.cssText = "display:flex;flex-direction:column;gap:8px;min-width:220px";
           wrap.append(input, row);
 
-          const setLoading = on => { create.disabled = on; create.textContent = on ? "处理中…" : "摘出"; };
+          const setLoading = on => {
+            create.disabled = on;
+            create.textContent = on ? t("extract.working", "Working…", "处理中…") : t("extract.action", "Extract", "摘出");
+          };
           create.addEventListener("click", () => void run(input, setLoading));
           cancel.addEventListener("click", () => closeCard());
           input.addEventListener("keydown", event => {
@@ -160,9 +170,13 @@ module.exports = {
     };
 
     // ---------- 入口 ----------
-    ctx.ui.command({ id: "extract", name: "摘出选中内容为新文档", run: () => void extract() });
+    ctx.ui.command({
+      id: "extract",
+      name: t("extract.command", "Extract selection to new note", "摘出选中内容为新文档"),
+      run: () => void extract(),
+    });
     ctx.ui.menu({
-      label: "摘出为新文档…",
+      label: t("extract.menu", "Extract to new note…", "摘出为新文档…"),
       when: "editor-selection",
       run: () => void extract(),
     });
